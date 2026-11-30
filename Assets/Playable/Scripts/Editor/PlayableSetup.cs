@@ -76,7 +76,10 @@ namespace PA.TileWord.EditorTools
             "ResultNicePopupPanel.png", "ResultLosePopupPanel.png",
         };
 
-        private static readonly string[] MediumTextures = { "lose-icon-only.png" };
+        private static readonly string[] MediumTextures =
+        {
+            "lose-icon-only.png", "AnimalCow.png", "AnimalPig.png", "AnimalHorse.png", "AnimalRabbit.png", "AnimalCat.png",
+        };
 
 
         private static void ConfigureTextures()
@@ -207,6 +210,10 @@ namespace PA.TileWord.EditorTools
             game.winPanelSprite = LoadSprite("ResultNicePopupPanel");
             game.losePanelSprite = LoadSprite("ResultLosePopupPanel");
             game.loseIconSprite = LoadSprite("lose-icon-only");
+            game.animalSprites = new Sprite[]
+            {
+                LoadSprite("AnimalCow"), LoadSprite("AnimalPig"), LoadSprite("AnimalHorse"), LoadSprite("AnimalRabbit"), LoadSprite("AnimalCat"),
+            };
             game.font = font;
             game.music = LoadClip("music_main");
             game.sfxTap = LoadClip("tile click");
