@@ -33,6 +33,11 @@ namespace PA.TileWord
         /// <summary>Đã rời board (đang bay về từ / khay). Không nhận tap nữa.</summary>
         public bool Used;
 
+        /// <summary>v4: số lần còn dùng được (ô bảng chữ), nhãn số góc dưới phải, ô nằm trong khay.</summary>
+        public int Uses;
+        public TextMeshProUGUI CountLabel;
+        public bool InTray;
+
         /// <summary>Ở lớp trên cùng (không bị đè): sáng và nhận tap.</summary>
         public bool Free { get; private set; }
 

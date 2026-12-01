@@ -243,29 +243,14 @@ MonoBehaviour:
   backgroundSprite: {fileID: 21300000, guid: 008aae7911f5f0848aec729775a6058d, type: 3}
   tileSprite: {fileID: 21300000, guid: f819a1f5e9d6c724b9d63f5367efb0da, type: 3}
   slotSprite: {fileID: 21300000, guid: 8c4605fbc1f44bf42add0c926a409445, type: 3}
-  headerTopSprite: {fileID: 21300000, guid: a7755a828a7aed044adf88b621979e0b, type: 3}
-  headerMidSprite: {fileID: 21300000, guid: a2a05ed8c2ea53247903a0c3c431c114, type: 3}
-  headerBottomSprite: {fileID: 21300000, guid: 440b7f5366ec9c241a34d67610785416, type: 3}
   logoSprite: {fileID: 21300000, guid: 82b45892afdbed84cba0040df8dba53d, type: 3}
   buttonSprite: {fileID: 21300000, guid: 08d7c8d8c7fcac64dabbfbfdfb1f3e55, type: 3}
-  hardButtonSprite: {fileID: 21300000, guid: fcddaaca916cbd040bb7cce302bf45d4, type: 3}
   handSprite: {fileID: 21300000, guid: 7ed0bf73b0adc4d89b35fd3708dec02c, type: 3}
   sparkleSprite: {fileID: 21300000, guid: 85008451fab0b2249ad978d5c0f40bf8, type: 3}
-  starOnSprite: {fileID: 21300000, guid: ac367f079f85df044b58bdf06a84c63c, type: 3}
-  starOffSprite: {fileID: 21300000, guid: 64fe7ca6aaa0c4944a25700f89aed511, type: 3}
   crossSprite: {fileID: 21300000, guid: eba0a5ee43ad8f14da3e9489dd7884fe, type: 3}
   pillCapSprite: {fileID: 21300000, guid: 742663ab69361c548a57f0260ea1dc00, type: 3}
   flashEdgesSprite: {fileID: 21300000, guid: f920e2e9521513449be666c6db995385, type: 3}
   trayWarningSprite: {fileID: 21300000, guid: 0fa7d796e84fbed4d91ea75953565b34, type: 3}
-  winPanelSprite: {fileID: 21300000, guid: 456c738fee05f914399edf9117ebc677, type: 3}
-  losePanelSprite: {fileID: 21300000, guid: 00f9a721a5aa34e498eeae2f4b392888, type: 3}
-  loseIconSprite: {fileID: 21300000, guid: e57a4846a9bc16c4197bf57abf1a4126, type: 3}
-  animalSprites:
-  - {fileID: 21300000, guid: d106e3e39bcb4b65a9fdf8840471b2df, type: 3}
-  - {fileID: 21300000, guid: 4b625d0bf16f41b1b39fb6df267a4ae9, type: 3}
-  - {fileID: 21300000, guid: 0f2a0a9fa18c4d0194ab4f6c53dae221, type: 3}
-  - {fileID: 21300000, guid: 07efbc38ab4a4e008b3c41c20139e5b6, type: 3}
-  - {fileID: 21300000, guid: a6bf6e9ce8fd4687a1eff15408851b12, type: 3}
   font: {fileID: 11400000, guid: fa26d508e002ade4fb69cb17da03e300, type: 2}
   music: {fileID: 8300000, guid: 5983bf0a85d036f47986b57127c0ffae, type: 3}
   sfxTap: {fileID: 8300000, guid: d808a5dc73a632d4ea0a158629dbf1ca, type: 3}
@@ -278,21 +263,18 @@ MonoBehaviour:
   sfxWin: {fileID: 8300000, guid: 5ad54e4fe5d6de14ab12740dd7d4fe6f, type: 3}
   sfxButton: {fileID: 8300000, guid: 43778771ca132fe44baa768ab4be8bc2, type: 3}
   musicVolume: 0.45
-  introDuration: 1.4
-  idleHintDelay: 5
-  categoryTitle: ANIMALS
-  words:
-  - COW
-  - PIG
-  - HORSE
-  - RABBIT
-  - CAT
-  wordsToWin: 3
-  levelNumber: 20
-  timeLimit: 180
-  gridColumns: 5
-  gridRows: 4
-  layerCount: 3
+  towerTitle: FRUITS
+  targetWords:
+  - FIG
+  - PEAR
+  - LIME
+  - MELON
+  - MANGO
+  - GRAPE
+  boardLetters: EAGMILNOPRFE
+  boardUses: 333322222211
+  idleHintDelay: 3
+  comboWindow: 3
   traySlots: 7
 --- !u!4 &1980519056
 Transform:

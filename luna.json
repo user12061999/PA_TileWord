@@ -2,7 +2,7 @@
     "version": "7.2.0",
     "projectId": "23ef25f50e3eb3042a0d3dedc5369aca",
     "applicationID": 44536,
-    "creativeName": "PA_TileWord_v03",
+    "creativeName": "PA_TileWord_v04",
     "pgServer": "EU",
     "window": {
         "‐⁘": true
@@ -7224,10 +7224,6 @@
                 "excluded": false
             },
             {
-                "name": "PA.TileWord.PlayableGame.WordCard",
-                "excluded": false
-            },
-            {
                 "name": "System.IComparable",
                 "excluded": false
             },
@@ -8153,6 +8149,10 @@
             },
             {
                 "name": "TMPro.HorizontalAlignmentOptions",
+                "excluded": false
+            },
+            {
+                "name": "PA.TileWord.PlayableGame.Flyer",
                 "excluded": false
             }
         ],
@@ -18925,11 +18925,11 @@
                     },
                     {
                         "name": "enabled#get",
-                        "excluded": true
+                        "excluded": false
                     },
                     {
                         "name": "enabled#set",
-                        "excluded": true
+                        "excluded": false
                     },
                     {
                         "name": "pixelsPerUnitMultiplier#get",
@@ -19825,7 +19825,7 @@
                     },
                     {
                         "name": "lineSpacing#set",
-                        "excluded": true
+                        "excluded": false
                     },
                     {
                         "name": "lineSpacingAdjustment#get",
@@ -21823,7 +21823,7 @@
                 "instanceMethods": [
                     {
                         "name": "value#get",
-                        "excluded": true
+                        "excluded": false
                     },
                     {
                         "name": "onUnitSphere#get",
@@ -31152,16 +31152,44 @@
                         "excluded": false
                     },
                     {
-                        "name": "SetSelected",
+                        "name": "SetFree",
                         "excluded": false
                     },
                     {
-                        "name": "Shake",
+                        "name": "ApplyTint",
                         "excluded": false
                     },
                     {
-                        "name": "ShakeRoutine",
+                        "name": "TintRoutine",
+                        "excluded": true
+                    },
+                    {
+                        "name": "Nudge",
+                        "excluded": true
+                    },
+                    {
+                        "name": "NudgeRoutine",
+                        "excluded": true
+                    },
+                    {
+                        "name": "FallTo",
+                        "excluded": true
+                    },
+                    {
+                        "name": "PopIn",
+                        "excluded": true
+                    },
+                    {
+                        "name": "PopRoutine",
+                        "excluded": true
+                    },
+                    {
+                        "name": "StopMove",
                         "excluded": false
+                    },
+                    {
+                        "name": "FallRoutine",
+                        "excluded": true
                     }
                 ]
             },
@@ -31179,7 +31207,7 @@
                     },
                     {
                         "name": "InCubic",
-                        "excluded": true
+                        "excluded": false
                     },
                     {
                         "name": "InOutSine",
@@ -31252,10 +31280,6 @@
                         "excluded": false
                     },
                     {
-                        "name": "Tutorial",
-                        "excluded": false
-                    },
-                    {
                         "name": "OnTileTapped",
                         "excluded": false
                     },
@@ -31265,38 +31289,6 @@
                     },
                     {
                         "name": "NextHintTile",
-                        "excluded": false
-                    },
-                    {
-                        "name": "SelectionString",
-                        "excluded": false
-                    },
-                    {
-                        "name": "CompleteWord",
-                        "excluded": false
-                    },
-                    {
-                        "name": "HideOverlay",
-                        "excluded": false
-                    },
-                    {
-                        "name": "CountFilled",
-                        "excluded": false
-                    },
-                    {
-                        "name": "FlyLetter",
-                        "excluded": false
-                    },
-                    {
-                        "name": "CreateBeam",
-                        "excluded": false
-                    },
-                    {
-                        "name": "GrowBeam",
-                        "excluded": false
-                    },
-                    {
-                        "name": "FadeAndDestroyBeams",
                         "excluded": false
                     },
                     {
@@ -31336,15 +31328,7 @@
                         "excluded": false
                     },
                     {
-                        "name": "BuildHeader",
-                        "excluded": false
-                    },
-                    {
                         "name": "BuildBoard",
-                        "excluded": false
-                    },
-                    {
-                        "name": "CreateTile",
                         "excluded": false
                     },
                     {
@@ -31372,15 +31356,159 @@
                         "excluded": false
                     },
                     {
-                        "name": "CellPosition",
+                        "name": "CleanWord",
                         "excluded": false
                     },
                     {
-                        "name": "WordsToShowCta",
+                        "name": "AnchorLeft",
                         "excluded": false
                     },
                     {
-                        "name": "RefillBoard",
+                        "name": "PrepareWords",
+                        "excluded": false
+                    },
+                    {
+                        "name": "BoardConfig",
+                        "excluded": false
+                    },
+                    {
+                        "name": "TryPlace",
+                        "excluded": false
+                    },
+                    {
+                        "name": "MoveProgress",
+                        "excluded": true
+                    },
+                    {
+                        "name": "NextLetter",
+                        "excluded": false
+                    },
+                    {
+                        "name": "PopIn",
+                        "excluded": false
+                    },
+                    {
+                        "name": "ConsumeTile",
+                        "excluded": false
+                    },
+                    {
+                        "name": "VanishTile",
+                        "excluded": false
+                    },
+                    {
+                        "name": "OnWrong",
+                        "excluded": false
+                    },
+                    {
+                        "name": "ToFx",
+                        "excluded": false
+                    },
+                    {
+                        "name": "FxScale",
+                        "excluded": false
+                    },
+                    {
+                        "name": "CreateFlyer",
+                        "excluded": false
+                    },
+                    {
+                        "name": "FlyRoutine",
+                        "excluded": false
+                    },
+                    {
+                        "name": "TierClear",
+                        "excluded": false
+                    },
+                    {
+                        "name": "ShowCombo",
+                        "excluded": true
+                    },
+                    {
+                        "name": "ComboRoutine",
+                        "excluded": true
+                    },
+                    {
+                        "name": "BlueEdgeSparkles",
+                        "excluded": false
+                    },
+                    {
+                        "name": "EdgeRunner",
+                        "excluded": false
+                    },
+                    {
+                        "name": "FlashRed",
+                        "excluded": false
+                    },
+                    {
+                        "name": "CrossRoutine",
+                        "excluded": false
+                    },
+                    {
+                        "name": "SpawnTrail",
+                        "excluded": false
+                    },
+                    {
+                        "name": "TrailRoutine",
+                        "excluded": false
+                    },
+                    {
+                        "name": "Fireworks",
+                        "excluded": true
+                    },
+                    {
+                        "name": "BuildTitle",
+                        "excluded": false
+                    },
+                    {
+                        "name": "BuildTower",
+                        "excluded": false
+                    },
+                    {
+                        "name": "BuildTray",
+                        "excluded": false
+                    },
+                    {
+                        "name": "TraySlotX",
+                        "excluded": false
+                    },
+                    {
+                        "name": "CreateTrayTile",
+                        "excluded": false
+                    },
+                    {
+                        "name": "LayoutTray",
+                        "excluded": false
+                    },
+                    {
+                        "name": "SlideTo",
+                        "excluded": true
+                    },
+                    {
+                        "name": "BuildBottomBar",
+                        "excluded": false
+                    },
+                    {
+                        "name": "HideMessage",
+                        "excluded": false
+                    },
+                    {
+                        "name": "SetupAudio",
+                        "excluded": false
+                    },
+                    {
+                        "name": "FadeMusic",
+                        "excluded": true
+                    },
+                    {
+                        "name": "Play$1",
+                        "excluded": false
+                    },
+                    {
+                        "name": "NewRounded",
+                        "excluded": false
+                    },
+                    {
+                        "name": "NewOutlinedText",
                         "excluded": false
                     }
                 ]

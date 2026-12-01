@@ -193,27 +193,14 @@ namespace PA.TileWord.EditorTools
             game.backgroundSprite = LoadSprite("InGameBg");
             game.tileSprite = LoadSprite("LetterTile");
             game.slotSprite = LoadSprite("LetterTray");
-            game.headerTopSprite = LoadSprite("StageInfoPanelTop");
-            game.headerMidSprite = LoadSprite("StageInfoPanelMid");
-            game.headerBottomSprite = LoadSprite("StageInfoPanelBottom");
             game.logoSprite = LoadSprite("TitleLogo");
             game.buttonSprite = LoadSprite("PlayButton");
-            game.hardButtonSprite = LoadSprite("PlayButtonHard");
             game.handSprite = LoadSprite("Tutorial_Focus_Icon_Hand");
             game.sparkleSprite = LoadSprite("UnlockSparkle");
-            game.starOnSprite = LoadSprite("symc_star");
-            game.starOffSprite = LoadSprite("sym_star");
             game.crossSprite = LoadSprite("cross");
             game.pillCapSprite = LoadSprite("TrayWarningBarCap");
             game.flashEdgesSprite = LoadSprite("TrayWarningEdges");
             game.trayWarningSprite = LoadSprite("LetterTrayWarning");
-            game.winPanelSprite = LoadSprite("ResultNicePopupPanel");
-            game.losePanelSprite = LoadSprite("ResultLosePopupPanel");
-            game.loseIconSprite = LoadSprite("lose-icon-only");
-            game.animalSprites = new Sprite[]
-            {
-                LoadSprite("AnimalCow"), LoadSprite("AnimalPig"), LoadSprite("AnimalHorse"), LoadSprite("AnimalRabbit"), LoadSprite("AnimalCat"),
-            };
             game.font = font;
             game.music = LoadClip("music_main");
             game.sfxTap = LoadClip("tile click");
