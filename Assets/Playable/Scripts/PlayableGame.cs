@@ -8,12 +8,12 @@ using UnityEngine.UI;
 namespace PA.TileWord
 {
     /// <summary>
-    /// Playable Tile Word Explorer v3 (con vật).
-    /// Header hiển thị các thẻ con vật (ảnh + chữ mờ của tên con vật).
-    /// - Board xếp tầng kiểu kim tự tháp: chỉ ô lớp trên cùng (không bị đè) sáng và chọn được, ô bị đè tối đi.
-    /// - Chọn chữ có trong tên con vật nào chưa đủ: ô chữ bay về thẻ con vật kèm vệt sáng.
-    /// - Chọn sai: màn hình nháy đỏ, dấu X đỏ, ô chữ rơi vào khay. Khay đầy (hoặc hết giờ) -> hỏi thử lại.
-    /// - Mỗi con vật hoàn thành sáng 1 ngôi sao. Đủ 3 -> màn kết: logo + chữ + YES/NO, chỉ YES bấm được.
+    /// Playable Tile Word Explorer v3 (con vật), bố cục theo màn tham chiếu:
+    /// - Trên cùng: hàng thẻ con vật (ảnh + tên mờ), xong thì hiện dấu tích xanh.
+    /// - Giữa: board xếp gạch (hàng so le nửa ô) gồm ô sáng (lớp trên) và ô tối (lớp dưới, bị ô sáng kề bên đè).
+    ///   Chỉ ô sáng chọn được; dọn hết ô sáng kề bên thì ô tối sáng lên.
+    /// - Chọn chữ có trong tên con vật chưa đủ: ô bay về thẻ. Chọn sai: ô rơi vào khay dưới; khay đầy -> thua.
+    /// - Dưới cùng: khay + nút Play Now. Đủ 3 con vật -> màn kết (logo + chữ + YES/NO, chỉ YES bấm được) hiện cùng lúc.
     /// Toàn bộ UI dựng bằng code (uGUI + TextMeshPro), chỉ dùng API Unity mà Luna Playworks hỗ trợ.
     /// </summary>
     public class PlayableGame : MonoBehaviour
@@ -22,16 +22,13 @@ namespace PA.TileWord
         public Sprite backgroundSprite;
         public Sprite tileSprite;
         public Sprite slotSprite;
-        public Sprite headerTopSprite;     // StageInfoPanel tím: phần trên (tab level/timer, dải chủ đề, nửa trên dải kem)
-        public Sprite headerMidSprite;     // dải 1px giữa dải kem, kéo dài khi dòng từ xuống nhiều dòng
-        public Sprite headerBottomSprite;  // phần dưới dải kem + viền đáy
         public Sprite logoSprite;
         public Sprite buttonSprite;
         public Sprite hardButtonSprite;
         public Sprite handSprite;
         public Sprite sparkleSprite;
-        public Sprite starOnSprite;
-        public Sprite starOffSprite;
+        public Sprite checkSprite;       // CheckBadge: dấu tích xanh trên thẻ con vật đã xong
+        public Sprite playNowSprite;     // PlayButtonGreen: nút Play Now dưới cùng
         public Sprite crossSprite;       // cross.png (trắng, tô đỏ trong code)
         public Sprite pillCapSprite;     // mép trái 48x128 cắt từ TrayWarningBar (ô bo góc trắng) để ghép nền bo góc
         public Sprite flashEdgesSprite;  // TrayWarningEdges: viền màn hình khi chọn sai
@@ -50,8 +47,8 @@ namespace PA.TileWord
         public AudioClip sfxTap;         // tile click: chọn đúng chữ
         public AudioClip sfxWrong;       // tile click blocked: chọn sai
         public AudioClip sfxWoodLand;    // crate crack: mảnh gỗ chạm chỗ / rơi vào khay
-        public AudioClip sfxHeaderDrop;  // rubber quick: header trượt xuống
-        public AudioClip sfxStreak;      // power up: ngôi sao sáng
+        public AudioClip sfxHeaderDrop;  // rubber quick: hàng thẻ con vật trượt xuống
+        public AudioClip sfxStreak;      // power up: dấu tích hiện trên thẻ
         public AudioClip sfxSlotFill;    // coin pickup: chữ bay vào dòng từ
         public AudioClip sfxWord;        // coins reward: hoàn thành 1 từ
         public AudioClip sfxWin;         // level complete: popup kết thúc
@@ -65,48 +62,29 @@ namespace PA.TileWord
         public float idleHintDelay = 5f;
 
         [Header("Luna Playground")]
-        [LunaPlaygroundField("Category title", 0, "Words")]
-        public string categoryTitle = "ANIMALS";
-
         [LunaPlaygroundField("Animal words (in order)", 1, "Words")]
         [LunaPlaygroundFieldArrayLength(1, MaxWords)]
         [Tooltip("Tên con vật, cùng thứ tự với animalSprites (tối đa 6, mỗi từ 2–8 chữ A–Z). Chữ có trong từ nào cũng được, không cần thứ tự.")]
         public string[] words = { "COW", "PIG", "HORSE", "RABBIT", "CAT" };
 
-        [LunaPlaygroundField("Words to win (stars)", 0, "Gameplay")]
+        [LunaPlaygroundField("Animals to win", 0, "Gameplay")]
         [LunaPlaygroundFieldStep(1)]
         [Range(1, MaxWords)]
-        [Tooltip("Số từ cần hoàn thành (từ nào cũng được) = số sao trên thanh tiến trình.")]
+        [Tooltip("Số con vật cần hoàn thành (con nào cũng được) để hiện màn kết.")]
         public int wordsToWin = 3;
 
-        [LunaPlaygroundField("Level number", 1, "Gameplay")]
+        [LunaPlaygroundField("Grid columns", 1, "Gameplay")]
         [LunaPlaygroundFieldStep(1)]
-        public int levelNumber = 20;
+        [Range(MinCols, MaxCols)]
+        [Tooltip("Số ô mỗi hàng của board xếp gạch. 6x8 dùng mẫu sáng/tối theo màn tham chiếu, cỡ khác thì sinh ngẫu nhiên (seed cố định).")]
+        public int gridColumns = 6;
 
-        [LunaPlaygroundField("Time limit (seconds)", 2, "Gameplay")]
+        [LunaPlaygroundField("Grid rows", 2, "Gameplay")]
         [LunaPlaygroundFieldStep(1)]
-        [Range(20, 600)]
-        public int timeLimit = 180;
+        [Range(MinRows, MaxRows)]
+        public int gridRows = 8;
 
-        [LunaPlaygroundField("Grid columns", 3, "Gameplay")]
-        [LunaPlaygroundFieldStep(1)]
-        [Range(MinGrid, MaxGrid)]
-        [Tooltip("Số cột của lớp dưới cùng; mỗi lớp trên ít hơn 1 cột và lệch nửa ô. Board tự co giãn cho vừa màn hình.")]
-        public int gridColumns = 5;
-
-        [LunaPlaygroundField("Grid rows", 4, "Gameplay")]
-        [LunaPlaygroundFieldStep(1)]
-        [Range(MinGrid, MaxGrid)]
-        [Tooltip("Số hàng của lớp dưới cùng; mỗi lớp trên ít hơn 1 hàng.")]
-        public int gridRows = 4;
-
-        [LunaPlaygroundField("Layers", 5, "Gameplay")]
-        [LunaPlaygroundFieldStep(1)]
-        [Range(MinLayers, MaxLayers)]
-        [Tooltip("Số lớp ô chồng lên nhau. Chỉ lớp trên cùng sáng và chọn được.")]
-        public int layerCount = 3;
-
-        [LunaPlaygroundField("Tray slots (wrong letters)", 6, "Gameplay")]
+        [LunaPlaygroundField("Tray slots (wrong letters)", 3, "Gameplay")]
         [LunaPlaygroundFieldStep(1)]
         [Range(MinTray, MaxTray)]
         [Tooltip("Số ô khay chứa chữ chọn sai. Khay đầy thì thua (hỏi thử lại).")]
@@ -116,16 +94,14 @@ namespace PA.TileWord
         private const float RefWidth = 1080f;
         private const float RefHeight = 1920f;
 
-        private const int MinGrid = 3;
-        private const int MaxGrid = 7;
-        private const int MinLayers = 1;
-        private const int MaxLayers = 4;
-        // Lớp trên nhô lên một chút để thấy rõ chồng tầng.
-        private const float LayerLift = 8f;
+        private const int MinCols = 4;
+        private const int MaxCols = 7;
+        private const int MinRows = 4;
+        private const int MaxRows = 9;
         private const float MaxBoardScale = 1.2f;
         private const int MinTray = 3;
         private const int MaxTray = 10;
-        // Bề rộng tối đa của board / khay trên màn hình 1080 (thừa thì thu nhỏ).
+        // Bề rộng tối đa của board / khay / hàng thẻ trên màn hình 1080 (thừa thì thu nhỏ).
         private const float MaxRowWidth = 1040f;
 
         private const float CellW = 138f;
@@ -136,29 +112,24 @@ namespace PA.TileWord
 
         private const float TraySlot = 122f;
         private const float TrayGap = 12f;
+        private const float TrayY = -668f;
+        private const float TrayPad = 18f;
 
-        private const float HeaderW = 1000f;
-        private const float HeaderH = HeaderW * 414f / 1080f;
-        private const float HeaderScale = HeaderW / 1080f;
-        private const float HeaderTop = 810f;
-        // Ảnh header 1080x414 cắt ở hàng 334 (giữa dải kem 290..378).
-        private const float HeaderSplitPx = 334f;
-        // Đáy board thấp nhất để ô thông báo không chạm thanh CTA dưới cùng.
-        private const float MinBoardBottom = -655f;
-        private const float StarBarY = 880f;
-        private const float StarSpacing = 112f;
-        private const float BottomBarHeight = 190f;
+        // Hàng thẻ con vật trên cùng.
+        private const float CardTop = 945f;
+        private const float CardH = 210f;
+        private const float CardMaxW = 200f;
+        private const float CardGap = 10f;
+        private const float CardIcon = 128f;
+        private const float CardWordScale = 0.6f;
+
+        // Nút Play Now dưới cùng (ảnh 348x128).
+        private const float PlayNowW = 460f;
+        private const float PlayNowH = PlayNowW * 128f / 348f;
+        private const float PlayNowY = -960f + 18f + PlayNowH * 0.5f;
 
         private const float LineFont = 62f;
         private const float LineTracking = 3f;
-
-        // Thẻ con vật trong dải kem của header (ảnh 1080x414: dải kem y 290..378).
-        private const float CardW = 290f;
-        private const float CardH = 190f;
-        private const float CardIcon = 124f;
-        private const float CardWordScale = 0.74f;
-        private const float CreamTopPx = 290f;
-        private const float CreamBottomPx = 378f;
 
         private const int MaxWords = 6;
         private const int MinWordLength = 2;
@@ -167,8 +138,13 @@ namespace PA.TileWord
         // Chữ nhiễu: chỉ dùng chữ không có trong tên con vật nào (chọn là sai).
         private const string DecoyLetters = "DKLMNUVYFZJQX";
         private static readonly string[] DefaultWords = { "COW", "PIG", "HORSE", "RABBIT", "CAT" };
+        // Mẫu ô sáng (1) / tối (0) cho board 6x8, theo màn tham chiếu. Hàng chẵn lệch phải nửa ô.
+        private static readonly string[] DefaultPattern =
+        {
+            "001110", "011011", "011100", "001010", "000110", "001110", "011110", "011110",
+        };
 
-        // Độ rộng chữ in hoa Nunito Black (em = 100), đo từ file TTF: dàn dòng từ không phụ thuộc TMP layout.
+        // Độ rộng chữ in hoa Nunito Black (em = 100), đo từ file TTF: dàn chữ không phụ thuộc TMP layout.
         private static readonly float[] LetterAdvance =
         {
             76f, 70f, 69f, 79f, 61f, 57f, 75f, 78f, 30f, 39f, 71f, 58f, 89f,
@@ -176,13 +152,14 @@ namespace PA.TileWord
         };
 
         private static readonly Color Brown = new Color32(107, 58, 30, 255);
-        private static readonly Color TimerWarnColor = new Color32(214, 40, 30, 255);
-        private static readonly Color PendingColor = new Color(0.42f, 0.23f, 0.12f, 0.28f);
-        private static readonly Color IncomingColor = new Color(0.42f, 0.23f, 0.12f, 0.5f);
         private static readonly Color WordDoneColor = new Color32(58, 150, 40, 255);
+        // Chữ trên thẻ (nền kem LetterTray): nâu mờ -> nâu đậm -> xanh khi xong.
+        private static readonly Color CardPendingColor = new Color(0.42f, 0.23f, 0.12f, 0.55f);
+        private static readonly Color CardIncomingColor = new Color(0.42f, 0.23f, 0.12f, 0.8f);
+        private static readonly Color CardFilledColor = new Color32(107, 58, 30, 255);
+        private static readonly Color CardDoneColor = new Color32(58, 150, 40, 255);
         private static readonly Color StreakColor = new Color(1f, 0.93f, 0.55f, 0.95f);
         private static readonly Color TrailColor = new Color(1f, 0.97f, 0.75f, 0.85f);
-        private static readonly Color OutlinePurple = new Color32(70, 14, 105, 255);
 
         private enum Phase { Intro, Tutorial, Free, End }
 
@@ -191,10 +168,10 @@ namespace PA.TileWord
         private Sprite[] _wordSprites;
         private float[] _wordScale;
         private Image[] _animalIcons;
+        private Image[] _cardChecks;
+        private RectTransform[] _cards;
         private List<int> _completedOrder = new List<int>();
-        private int _cardsPerRow;
-        private int _cardRows;
-        private int _layers;
+        private float _cardW;
         private int _target;
         private string _decoys;
 
@@ -203,25 +180,18 @@ namespace PA.TileWord
         private RectTransform _background;
         private RectTransform _root;
         private RectTransform _rootTop;
-        private RectTransform _header;
+        private RectTransform _cardRow;
         private RectTransform _board;
         private RectTransform _trayLayer;
-        private RectTransform _starBar;
         private RectTransform _fxLayer;
         private RectTransform _hand;
-        private RectTransform _bottomBar;
+        private RectTransform _playNow;
         private RectTransform _ctaButton;
         private Image _flash;
         private Image _flashEdges;
-        private CanvasGroup _messageGroup;
-        private TextMeshProUGUI _message;
-        private TextMeshProUGUI _timerText;
 
-        private float _headerExtra;
-        private float _trayY;
-        private float _boardTop;
+        private float _boardY;
         private float _boardScale = 1f;
-        private float _messageY;
         private int _cols;
         private int _rows;
         private int _traySize;
@@ -230,7 +200,6 @@ namespace PA.TileWord
 
         private Image[] _traySlots;
         private Image[] _trayWarnings;
-        private Image[] _stars;
 
         private const int SfxVoices = 8;
         private AudioSource[] _sfxSources;
@@ -238,22 +207,18 @@ namespace PA.TileWord
         private AudioSource _music;
         private float _lastLandSfx = -1f;
 
-        /// <summary>Các ô còn trên board (mọi lớp), theo thứ tự lớp dưới -> trên.</summary>
+        /// <summary>Các ô còn trên board, theo thứ tự tạo (ô tối trước, ô sáng sau).</summary>
         private List<LetterTile> _tiles;
 
         private Phase _phase = Phase.Intro;
         private bool[][] _slotTaken;
         private int[] _assigned;
         private int _completedWords;
-        private int _starsLit;
         private int[] _landed;
         private int _foundCount;
         private int _trayCount;
         private int _flyingLetters;
         private bool _lost;
-        private bool _timeUp;
-        private float _timeLeft;
-        private int _shownSeconds = -1;
         private float _idleTime;
         private RectTransform _handTarget;
         private Coroutine _handLoop;
@@ -266,7 +231,6 @@ namespace PA.TileWord
             Application.targetFrameRate = 60;
             ReadGridConfig();
             PrepareWords();
-            PrepareCardLayout();
             ComputeLayout();
             SetupAudio();
 
@@ -274,10 +238,9 @@ namespace PA.TileWord
             BuildCanvas();
             BuildBoard();
             BuildTray();
-            BuildHeader();
-            BuildStarBar();
+            BuildAnimalCards();
             BuildTopLayers();
-            BuildBottomBar();
+            BuildPlayNow();
             UpdateLayout();
 
             StartCoroutine(Flow());
@@ -286,18 +249,6 @@ namespace PA.TileWord
         private void Update()
         {
             UpdateLayout();
-
-            if (_phase == Phase.Tutorial || _phase == Phase.Free)
-            {
-                _timeLeft -= Time.deltaTime;
-                if (_timeLeft <= 0f)
-                {
-                    _timeLeft = 0f;
-                    _timeUp = true;
-                    Lose();
-                }
-                UpdateTimerText();
-            }
 
             if (_phase == Phase.Free && _handTarget == null)
             {
@@ -331,10 +282,9 @@ namespace PA.TileWord
         /// <summary>Kích thước board và khay từ Luna Playground, kẹp trong khoảng hợp lệ.</summary>
         private void ReadGridConfig()
         {
-            _cols = Mathf.Clamp(gridColumns, MinGrid, MaxGrid);
-            _rows = Mathf.Clamp(gridRows, MinGrid, MaxGrid);
+            _cols = Mathf.Clamp(gridColumns, MinCols, MaxCols);
+            _rows = Mathf.Clamp(gridRows, MinRows, MaxRows);
             _traySize = Mathf.Clamp(traySlots, MinTray, MaxTray);
-            _layers = Mathf.Clamp(layerCount, MinLayers, Mathf.Min(MaxLayers, Mathf.Min(_cols, _rows)));
         }
 
         // ================================================================ words config
@@ -470,13 +420,10 @@ namespace PA.TileWord
             yield return StartCoroutine(Intro());
 
             _phase = Phase.Tutorial;
-            _timeLeft = timeLimit;
-            ShowMessage("Tap bright tiles to spell!");
             RefreshTutorialHand();
 
             while (_phase != Phase.End) yield return null;
             HideHand();
-            HideMessage();
             while (_flyingLetters > 0) yield return null;
             if (!_lost)
             {
@@ -490,50 +437,48 @@ namespace PA.TileWord
         private IEnumerator Intro()
         {
             _phase = Phase.Intro;
-            _messageGroup.alpha = 0f;
 
-            // Ô gỗ rơi lần lượt từ lớp dưới lên lớp trên.
+            // Ô gỗ rơi lần lượt: ô tối trước, ô sáng sau.
             const float fallTime = 0.4f;
             int count = _tiles.Count;
             float step = Mathf.Max(0.01f, (introDuration - fallTime) / Mathf.Max(1, count - 1));
             for (int k = 0; k < count; k++)
             {
                 LetterTile tile = _tiles[k];
-                Vector2 to = TilePosition(tile.GX, tile.GY, tile.Layer);
+                Vector2 to = TilePosition(tile.GX, tile.GY);
                 tile.FallTo(to + new Vector2(0f, 1500f), to, k * step, fallTime);
             }
 
+            // Play Now giữ nguyên từ đầu (CTA luôn hiển thị); hàng thẻ trượt xuống, khay bật ra.
             _trayLayer.localScale = Vector3.zero;
-            _starBar.localScale = Vector3.zero;
-            Vector2 headerHome = _header.anchoredPosition;
-            Vector2 headerFrom = headerHome + new Vector2(0f, 700f);
-            _header.anchoredPosition = headerFrom;
+            Vector2 cardsHome = _cardRow.anchoredPosition;
+            Vector2 cardsFrom = cardsHome + new Vector2(0f, 500f);
+            _cardRow.anchoredPosition = cardsFrom;
 
             float time = 0f;
-            bool headerSound = false;
+            bool cardSound = false;
             bool trayShown = false;
             float end = introDuration + 0.35f;
             while (time < end)
             {
                 time += Time.deltaTime;
                 float startH = introDuration * 0.3f;
-                if (!headerSound && time >= startH)
+                if (!cardSound && time >= startH)
                 {
-                    headerSound = true;
+                    cardSound = true;
                     Play(sfxHeaderDrop, 0.8f, 1f);
                 }
                 float h = Mathf.Clamp01((time - startH) / 0.5f);
-                _header.anchoredPosition = Vector2.LerpUnclamped(headerFrom, headerHome, PATween.OutBack(h));
+                _cardRow.anchoredPosition = Vector2.LerpUnclamped(cardsFrom, cardsHome, PATween.OutBack(h));
 
                 if (!trayShown && time >= introDuration * 0.6f)
                 {
                     trayShown = true;
                     StartCoroutine(PATween.Scale(_trayLayer, Vector3.zero, new Vector3(_trayScale, _trayScale, 1f), 0.35f, PATween.OutBack));
-                    StartCoroutine(PATween.Scale(_starBar, Vector3.zero, Vector3.one, 0.35f, PATween.OutBack));
                 }
                 yield return null;
             }
-            _header.anchoredPosition = headerHome;
+            _cardRow.anchoredPosition = cardsHome;
         }
 
         // ================================================================ input
@@ -572,7 +517,7 @@ namespace PA.TileWord
             _slotTaken[w][i] = true;
             _assigned[w]++;
             Play(sfxTap, 1f, 1f + 0.08f * (_assigned[w] - 1));
-            SetLabelColor(_lineLabels[w][i], IncomingColor);
+            SetLabelColor(_lineLabels[w][i], CardIncomingColor);
 
             if (_assigned[w] >= _words[w].Length)
             {
@@ -585,8 +530,6 @@ namespace PA.TileWord
                 else if (_phase == Phase.Tutorial)
                 {
                     _phase = Phase.Free;
-                    int remaining = _target - _completedWords;
-                    ShowMessage("Great! " + remaining + (remaining == 1 ? " more animal!" : " more animals!"));
                 }
             }
 
@@ -649,7 +592,7 @@ namespace PA.TileWord
             {
                 LetterTile t = _tiles[k];
                 if (t.Used || !t.Free || t.Letter != need) continue;
-                float d = TilePosition(t.GX, t.GY, t.Layer).sqrMagnitude;
+                float d = TilePosition(t.GX, t.GY).sqrMagnitude;
                 if (d < bestDist)
                 {
                     bestDist = d;
@@ -660,49 +603,41 @@ namespace PA.TileWord
         }
 
         // ================================================================ board
-        private float BoardHeight()
-        {
-            return _rows * CellH + LayerLift * (_layers - 1);
-        }
-
         /// <summary>
-        /// Board xếp tầng: lớp l có (cột - l) x (hàng - l) ô, lệch nửa ô so với lớp dưới (kim tự tháp).
-        /// Lớp trên cùng chứa chữ của các con vật đầu (từ tutorial nằm sẵn ở đó); lớp dưới xen kẽ chữ cần / chữ nhiễu.
+        /// Board xếp gạch: mỗi hàng _cols ô, hàng chẵn lệch phải nửa ô. Ô sáng = lớp trên (1), ô tối = lớp dưới (0).
+        /// Ô tối bị đè khi còn ô sáng kề bên (cùng hàng sát cạnh, hoặc hàng trên/dưới chồng nửa ô).
+        /// Ô sáng nhận chữ của 2 con vật đầu trước (từ tutorial chọn được ngay), sau đó xen kẽ chữ nhiễu.
         /// Board cố định (seed cố định), không rơi thêm ô mới.
         /// </summary>
         private void BuildBoard()
         {
-            float boardH = BoardHeight();
             _board = NewRect("Board", _root);
-            _board.sizeDelta = new Vector2(CellW * _cols, boardH);
+            _board.sizeDelta = new Vector2(CellW * (_cols + 0.5f), CellH * _rows);
             _board.localScale = new Vector3(_boardScale, _boardScale, 1f);
-            _board.anchoredPosition = new Vector2(0f, _boardTop - boardH * _boardScale * 0.5f);
+            _board.anchoredPosition = new Vector2(0f, _boardY);
 
-            int total = 0;
-            for (int l = 0; l < _layers; l++) total += (_cols - l) * (_rows - l);
+            PARandom rng = new PARandom(BoardSeed);
+            bool usePattern = _cols == 6 && _rows == DefaultPattern.Length;
+            int total = _cols * _rows;
             int[] gx = new int[total];
             int[] gy = new int[total];
             int[] layer = new int[total];
             char[] letters = new char[total];
-            int n = 0;
-            for (int l = 0; l < _layers; l++)
+            for (int r = 0; r < _rows; r++)
             {
-                for (int r = 0; r < _rows - l; r++)
+                for (int c = 0; c < _cols; c++)
                 {
-                    for (int c = 0; c < _cols - l; c++)
-                    {
-                        gx[n] = 2 * c + l;
-                        gy[n] = 2 * r + l;
-                        layer[n] = l;
-                        n++;
-                    }
+                    int k = r * _cols + c;
+                    gx[k] = 2 * c + (r % 2 == 0 ? 1 : 0);
+                    gy[k] = r;
+                    if (usePattern) layer[k] = DefaultPattern[r][c] == '1' ? 1 : 0;
+                    else layer[k] = rng.Next01() < 0.55 ? 1 : 0;
                 }
             }
 
-            // Thứ tự phát chữ: lớp trên cùng trước; trong mỗi lớp xáo vị trí.
-            PARandom rng = new PARandom(BoardSeed);
+            // Thứ tự phát chữ: ô sáng trước rồi ô tối, mỗi nhóm xáo vị trí.
             List<int> order = new List<int>();
-            for (int l = _layers - 1; l >= 0; l--)
+            for (int l = 1; l >= 0; l--)
             {
                 List<int> idx = new List<int>();
                 for (int k = 0; k < total; k++)
@@ -721,29 +656,35 @@ namespace PA.TileWord
 
             string wordLetters = "";
             for (int w = 0; w < _words.Length; w++) wordLetters += _words[w];
+            int head = _words[0].Length + (_words.Length > 1 ? _words[1].Length : 0);
             int next = 0;
-            int lower = 0;
+            int alt = 1;
             for (int k = 0; k < order.Count; k++)
             {
                 int tileIndex = order[k];
-                bool useWord = layer[tileIndex] == _layers - 1 || (lower++ % 2) == 0;
+                bool useWord = (layer[tileIndex] == 1 && next < head) || (alt++ % 2) == 0;
                 if (useWord && next < wordLetters.Length) letters[tileIndex] = wordLetters[next++];
                 else letters[tileIndex] = _decoys[rng.Range(0, _decoys.Length)];
             }
 
-            // Tạo từ lớp dưới lên để lớp trên vẽ đè và nhận tap trước.
             _tiles = new List<LetterTile>();
-            for (int k = 0; k < total; k++) _tiles.Add(CreateTile(letters[k], layer[k], gx[k], gy[k]));
+            for (int l = 0; l <= 1; l++)
+            {
+                for (int k = 0; k < total; k++)
+                {
+                    if (layer[k] == l) _tiles.Add(CreateTile(letters[k], layer[k], gx[k], gy[k]));
+                }
+            }
             UpdateFreeStates(true);
         }
 
-        /// <summary>Toạ độ ô (gx, gy theo nửa ô) trong board; lớp trên nhô lên LayerLift.</summary>
-        private Vector2 TilePosition(int gx, int gy, int layer)
+        /// <summary>Toạ độ ô (gx theo nửa ô, gy = hàng) trong board.</summary>
+        private Vector2 TilePosition(int gx, int gy)
         {
-            return new Vector2((gx - (_cols - 1)) * CellW * 0.5f, ((_rows - 1) - gy) * CellH * 0.5f + (layer - (_layers - 1) * 0.5f) * LayerLift);
+            return new Vector2((gx - (_cols - 0.5f)) * CellW * 0.5f, ((_rows - 1) * 0.5f - gy) * CellH);
         }
 
-        /// <summary>Ô không bị ô lớp cao hơn nào đè thì sáng (chọn được), còn lại tối.</summary>
+        /// <summary>Ô không còn ô lớp cao hơn nào kề bên thì sáng (chọn được), còn lại tối.</summary>
         private void UpdateFreeStates(bool instant)
         {
             for (int a = 0; a < _tiles.Count; a++)
@@ -754,7 +695,7 @@ namespace PA.TileWord
                 {
                     LetterTile o = _tiles[b];
                     if (o.Layer <= t.Layer) continue;
-                    if (Mathf.Abs(o.GX - t.GX) < 2 && Mathf.Abs(o.GY - t.GY) < 2) covered = true;
+                    if (Mathf.Abs(o.GY - t.GY) <= 1 && Mathf.Abs(o.GX - t.GX) <= 2) covered = true;
                 }
                 t.SetFree(!covered, instant);
             }
@@ -762,7 +703,7 @@ namespace PA.TileWord
 
         private LetterTile CreateTile(char letter, int layer, int gx, int gy)
         {
-            Vector2 pos = TilePosition(gx, gy, layer);
+            Vector2 pos = TilePosition(gx, gy);
             Image bg = NewImage("Tile_L" + layer + "_" + gx + "_" + gy, _board, tileSprite, new Vector2(TileW, TileH), pos);
             bg.raycastTarget = true;
             TextMeshProUGUI label = NewText("Letter", bg.transform, letter.ToString(), TileFont, LetterTile.LetterColor, new Vector2(TileW, TileH), new Vector2(0f, 7f));
@@ -826,7 +767,7 @@ namespace PA.TileWord
             }
 
             Destroy(tile.gameObject);
-            SetLabelColor(label, Brown);
+            SetLabelColor(label, CardFilledColor);
             Play(sfxSlotFill, 0.7f, 1f + 0.08f * i);
             SpawnSparkle(p2, 110f, 0.4f);
             StartCoroutine(PATween.Punch(label.rectTransform, 0.45f, 0.25f));
@@ -836,58 +777,25 @@ namespace PA.TileWord
             else _flyingLetters--;
         }
 
-        /// <summary>Từ hoàn thành: đổi màu xanh, một ngôi sao bay lên thanh tiến trình và sáng lên.</summary>
+        /// <summary>Con vật hoàn thành: tên chuyển xanh, thẻ nảy lên, dấu tích xanh bật ra ở góc thẻ.</summary>
         private IEnumerator WordDone(int w)
         {
             Play(sfxWord);
             TextMeshProUGUI[] labels = _lineLabels[w];
-            Vector2 center = Vector2.zero;
             for (int i = 0; i < labels.Length; i++)
             {
-                SetLabelColor(labels[i], WordDoneColor);
+                SetLabelColor(labels[i], CardDoneColor);
                 Vector2 p = _fxLayer.InverseTransformPoint(labels[i].rectTransform.position);
-                center += p;
-                SpawnSparkle(p + Random.insideUnitCircle * 25f, Random.Range(60f, 100f), Random.Range(0.4f, 0.7f));
-                StartCoroutine(PATween.Punch(labels[i].rectTransform, 0.3f, 0.3f));
+                SpawnSparkle(p + Random.insideUnitCircle * 20f, Random.Range(50f, 80f), Random.Range(0.4f, 0.7f));
             }
-            center /= labels.Length;
-            Image icon = _animalIcons[w];
-            if (icon != null)
-            {
-                StartCoroutine(PATween.Punch(icon.rectTransform, 0.35f, 0.4f));
-                Vector2 ip = _fxLayer.InverseTransformPoint(icon.rectTransform.position);
-                for (int k = 0; k < 5; k++) SpawnSparkle(ip + Random.insideUnitCircle * 60f, Random.Range(60f, 100f), Random.Range(0.4f, 0.7f));
-            }
+            StartCoroutine(PATween.Punch(_cards[w], 0.2f, 0.35f));
+            Vector2 cp = _fxLayer.InverseTransformPoint(_cards[w].position);
+            for (int k = 0; k < 6; k++) SpawnSparkle(cp + Random.insideUnitCircle * 80f, Random.Range(60f, 100f), Random.Range(0.4f, 0.7f));
 
-            // Sao sáng theo thứ tự hoàn thành từ.
-            int starIndex = Mathf.Min(_starsLit, _stars.Length - 1);
-            _starsLit++;
-            Image target = _stars[starIndex];
-            Vector2 p2 = _fxLayer.InverseTransformPoint(target.rectTransform.position);
-            Image flying = NewImage("FlyingStar", _fxLayer, starOnSprite, new Vector2(90f, 90f), center);
-            Vector2 p1 = (center + p2) * 0.5f + new Vector2(220f, 60f);
-
-            const float duration = 0.55f;
-            float time = 0f;
-            Vector2 prev = center;
-            while (time < duration)
-            {
-                time += Time.deltaTime;
-                float t = PATween.InOutSine(Mathf.Clamp01(time / duration));
-                float u = 1f - t;
-                Vector2 pos = u * u * center + 2f * u * t * p1 + t * t * p2;
-                flying.rectTransform.anchoredPosition = pos;
-                flying.rectTransform.localRotation = Quaternion.Euler(0f, 0f, t * 360f);
-                SpawnTrail(prev, pos, 34f, 0.3f);
-                prev = pos;
-                yield return null;
-            }
-            Destroy(flying.gameObject);
-
-            target.sprite = starOnSprite;
-            Play(sfxStreak, 0.8f, 1f + 0.1f * starIndex);
-            for (int k = 0; k < 6; k++) SpawnSparkle(p2 + Random.insideUnitCircle * 40f, Random.Range(50f, 90f), Random.Range(0.4f, 0.7f));
-            StartCoroutine(PATween.Punch(target.rectTransform, 0.5f, 0.35f));
+            Image check = _cardChecks[w];
+            check.gameObject.SetActive(true);
+            Play(sfxStreak, 0.8f, 1f + 0.1f * _foundCount);
+            yield return StartCoroutine(PATween.Scale(check.rectTransform, Vector3.zero, Vector3.one, 0.3f, PATween.OutBack));
 
             _foundCount++;
             _flyingLetters--;
@@ -1115,7 +1023,7 @@ namespace PA.TileWord
             RectTransform end = NewRect("EndPopup", _canvasRect);
             Stretch(end);
             // Popup win/lose đã có nút CTA riêng: ẩn thanh CTA ingame.
-            _bottomBar.gameObject.SetActive(false);
+            _playNow.gameObject.SetActive(false);
             _ctaButton = null;
             CanvasGroup group = end.gameObject.AddComponent<CanvasGroup>();
             group.alpha = 0f;
@@ -1190,7 +1098,7 @@ namespace PA.TileWord
                 float iconW = 560f;
                 float iconH = iconW * 532f / 504f;
                 NewImage("LoseIcon", body, loseIconSprite, new Vector2(iconW, iconH), new Vector2(0f, bodyH * 0.5f - 50f - iconH * 0.5f));
-                string reason = _timeUp ? "Time's up!" : "The tray is full!";
+                const string reason = "The tray is full!";
                 NewText("Reason", body, reason, 58f, new Color32(214, 40, 30, 255), new Vector2(660f, 80f), new Vector2(0f, bottom + 405f));
                 NewText("Question", body, "Do you want to try again?", 48f, Brown, new Vector2(680f, 80f), new Vector2(0f, bottom + 320f));
                 button = NewImage("TryAgainButton", body, buttonSprite, new Vector2(420f, 420f * 237f / 537f), new Vector2(0f, bottom + 160f));
@@ -1201,11 +1109,10 @@ namespace PA.TileWord
             btn.transition = Selectable.Transition.None;
             btn.onClick.AddListener(OpenStore);
 
-            body.localScale = Vector3.zero;
-            button.rectTransform.localScale = Vector3.zero;
-            yield return StartCoroutine(PATween.Fade(group, 0f, 1f, 0.3f));
-            yield return StartCoroutine(PATween.Scale(body, Vector3.zero, Vector3.one, 0.45f, PATween.OutBack));
-            yield return StartCoroutine(PATween.Scale(button.rectTransform, Vector3.zero, Vector3.one, 0.35f, PATween.OutBack));
+            // Hiện toàn bộ màn kết cùng lúc (logo, chữ, nút): nền mờ dần và khung nảy nhẹ đồng thời.
+            body.localScale = new Vector3(0.9f, 0.9f, 1f);
+            StartCoroutine(PATween.Fade(group, 0f, 1f, 0.25f));
+            yield return StartCoroutine(PATween.Scale(body, new Vector3(0.9f, 0.9f, 1f), Vector3.one, 0.3f, PATween.OutBack));
 
             float time = 0f;
             while (true)
@@ -1253,40 +1160,6 @@ namespace PA.TileWord
             _root.sizeDelta = new Vector2(RefWidth, RefHeight);
         }
 
-        private static float HX(float px) { return (px - 540f) * HeaderScale; }
-        // Toạ độ trên ảnh header (px, gốc trên-trái) -> toạ độ trong khung header (pivot ở mép trên).
-        private static float HY(float py) { return -py * HeaderScale; }
-
-        private void BuildHeader()
-        {
-            _header = NewRect("Header", _root);
-            _header.pivot = new Vector2(0.5f, 1f);
-            // Cao 0 + pivot trên: tâm khung trùng mép trên, nên toạ độ các phần con (anchor giữa) tính từ mép trên.
-            _header.sizeDelta = new Vector2(HeaderW, 0f);
-            _header.anchoredPosition = new Vector2(0f, HeaderTop);
-
-            // 3 mảnh: trên | dải giữa kéo dài thêm _headerExtra | dưới. Không dùng Sliced để giữ tỉ lệ đều.
-            float topH = HeaderSplitPx * HeaderScale;
-            float bottomH = HeaderH - topH;
-            NewImage("Top", _header, headerTopSprite, new Vector2(HeaderW, topH), new Vector2(0f, -topH * 0.5f));
-            if (_headerExtra > 0f)
-            {
-                NewImage("Mid", _header, headerMidSprite, new Vector2(HeaderW, _headerExtra + 2f), new Vector2(0f, -topH - _headerExtra * 0.5f));
-            }
-            NewImage("Bottom", _header, headerBottomSprite, new Vector2(HeaderW, bottomH), new Vector2(0f, -topH - _headerExtra - bottomH * 0.5f));
-
-            // Tab trên (ảnh 1080x414): chữ LEVEL có sẵn ở (370,118), số level ngay dưới; ô trắng timer x 450..765.
-            NewOutlinedText(_header, levelNumber.ToString(), 64f, Color.white, Brown, new Vector2(200f, 80f), new Vector2(HX(370f), HY(172f)), 4f);
-            _timerText = NewText("Timer", _header, "", 64f, Brown, new Vector2(260f, 90f), new Vector2(HX(660f), HY(150f)));
-            _timeLeft = timeLimit;
-            UpdateTimerText();
-
-            // Dải tím (y 225..285): chủ đề. Dải kem (y 290..378, kéo dài thêm _headerExtra): các thẻ con vật.
-            string title = string.IsNullOrEmpty(categoryTitle) ? "WORDS" : categoryTitle.ToUpper();
-            NewText("Title", _header, title, 46f, Color.white, new Vector2(700f, 60f), new Vector2(-40f, HY(255f) + 2f));
-            BuildAnimalCards((HY(CreamTopPx) + HY(CreamBottomPx) - _headerExtra) * 0.5f);
-        }
-
         private static float WordWidth(string word)
         {
             float width = 0f;
@@ -1298,71 +1171,70 @@ namespace PA.TileWord
             return width;
         }
 
-        /// <summary>Thẻ con vật xếp lưới (tối đa 3 thẻ/hàng): số hàng quyết định header kéo dài bao nhiêu.</summary>
-        private void PrepareCardLayout()
-        {
-            int n = _words.Length;
-            _cardsPerRow = n <= 3 ? n : (n == 4 ? 2 : 3);
-            _cardRows = (n + _cardsPerRow - 1) / _cardsPerRow;
-            float creamH = (CreamBottomPx - CreamTopPx) * HeaderScale;
-            _headerExtra = Mathf.Max(0f, _cardRows * CardH + 16f - creamH);
-            _wordScale = new float[n];
-            for (int w = 0; w < n; w++) _wordScale[w] = Mathf.Min(CardWordScale, (CardW - 30f) / WordWidth(_words[w]));
-        }
-
-        /// <summary>Vị trí khay, board, ô thông báo phụ thuộc chiều cao header; board co giãn cho vừa chỗ còn lại.</summary>
+        /// <summary>Hàng thẻ con vật, board (co giãn vừa khoảng giữa hàng thẻ và khay), khay.</summary>
         private void ComputeLayout()
         {
-            float trayWidth = _traySize * TraySlot + (_traySize - 1) * TrayGap;
-            _trayScale = Mathf.Min(1f, MaxRowWidth / trayWidth);
-            float trayHalf = TraySlot * 0.5f * _trayScale;
+            int n = _words.Length;
+            _cardW = Mathf.Min(CardMaxW, (MaxRowWidth - CardGap * (n - 1)) / n);
+            _wordScale = new float[n];
+            for (int w = 0; w < n; w++) _wordScale[w] = Mathf.Min(CardWordScale, (_cardW - 18f) / WordWidth(_words[w]));
 
-            float headerBottom = HeaderTop - HeaderH - _headerExtra;
-            _trayY = headerBottom - 30f - trayHalf;
-            _boardTop = _trayY - trayHalf - 40f;
-            float boardH = BoardHeight();
-            float fitHeight = (_boardTop - MinBoardBottom) / boardH;
-            float fitWidth = MaxRowWidth / (_cols * CellW);
-            _boardScale = Mathf.Clamp(Mathf.Min(fitHeight, fitWidth), 0.4f, MaxBoardScale);
-            _messageY = _boardTop - boardH * _boardScale - 62f;
+            float trayWidth = _traySize * TraySlot + (_traySize - 1) * TrayGap + TrayPad * 2f;
+            _trayScale = Mathf.Min(1f, MaxRowWidth / trayWidth);
+
+            float top = CardTop - CardH - 30f;
+            float bottom = TrayY + (TraySlot * 0.5f + TrayPad) * _trayScale + 26f;
+            float boardW = (_cols + 0.5f) * CellW;
+            float boardH = _rows * CellH;
+            _boardScale = Mathf.Clamp(Mathf.Min((top - bottom) / boardH, MaxRowWidth / boardW), 0.4f, MaxBoardScale);
+            _boardY = (top + bottom) * 0.5f;
         }
 
-        /// <summary>Mỗi thẻ: ảnh con vật + tên (chữ mờ, sáng dần khi điền đúng).</summary>
-        private void BuildAnimalCards(float centerY)
+        /// <summary>Mỗi thẻ: nền xám viền sáng + ảnh con vật + tên (chữ mờ, sáng dần khi điền đúng) + dấu tích ẩn.</summary>
+        private void BuildAnimalCards()
         {
             int n = _words.Length;
+            _cardRow = NewRect("AnimalCards", _root);
+            _cardRow.anchoredPosition = new Vector2(0f, CardTop - CardH * 0.5f);
             _lineLabels = new TextMeshProUGUI[n][];
             _animalIcons = new Image[n];
+            _cardChecks = new Image[n];
+            _cards = new RectTransform[n];
             for (int w = 0; w < n; w++)
             {
-                int row = w / _cardsPerRow;
-                int inRow = Mathf.Min(_cardsPerRow, n - row * _cardsPerRow);
-                int col = w - row * _cardsPerRow;
-                RectTransform card = NewRect("Card_" + _words[w], _header);
-                card.anchoredPosition = new Vector2((col - (inRow - 1) * 0.5f) * CardW, centerY + ((_cardRows - 1) * 0.5f - row) * CardH);
+                float x = (w - (n - 1) * 0.5f) * (_cardW + CardGap);
+                Image bg = NewImage("Card_" + _words[w], _cardRow, slotSprite, new Vector2(_cardW, CardH), new Vector2(x, 0f));
+                RectTransform card = bg.rectTransform;
+                _cards[w] = card;
 
+                float box = Mathf.Min(CardIcon, _cardW - 30f);
                 Sprite sprite = _wordSprites[w];
                 if (sprite != null)
                 {
                     float aspect = sprite.rect.width / sprite.rect.height;
-                    Vector2 size = aspect >= 1f ? new Vector2(CardIcon, CardIcon / aspect) : new Vector2(CardIcon * aspect, CardIcon);
-                    _animalIcons[w] = NewImage("Icon", card, sprite, size, new Vector2(0f, CardH * 0.5f - 8f - CardIcon * 0.5f));
+                    Vector2 size = aspect >= 1f ? new Vector2(box, box / aspect) : new Vector2(box * aspect, box);
+                    _animalIcons[w] = NewImage("Icon", card, sprite, size, new Vector2(0f, CardH * 0.5f - 18f - box * 0.5f));
                 }
 
                 RectTransform line = NewRect("Word", card);
-                line.anchoredPosition = new Vector2(0f, -CardH * 0.5f + 30f);
+                // Tên nằm sát đáy thẻ, trong viền LetterTray.
+                line.anchoredPosition = new Vector2(0f, -CardH * 0.5f + 40f);
                 float s = _wordScale[w];
                 line.localScale = new Vector3(s, s, 1f);
                 string word = _words[w];
                 _lineLabels[w] = new TextMeshProUGUI[word.Length];
-                float x = -WordWidth(word) * 0.5f;
+                float lx = -WordWidth(word) * 0.5f;
                 for (int i = 0; i < word.Length; i++)
                 {
-                    if (i > 0) x += LineTracking;
+                    if (i > 0) lx += LineTracking;
                     float adv = Advance(word[i]);
-                    _lineLabels[w][i] = NewText("L_" + word[i], line, word[i].ToString(), LineFont, PendingColor, new Vector2(adv + 30f, LineFont * 1.3f), new Vector2(x + adv * 0.5f, 0f));
-                    x += adv;
+                    _lineLabels[w][i] = NewText("L_" + word[i], line, word[i].ToString(), LineFont, CardPendingColor, new Vector2(adv + 30f, LineFont * 1.3f), new Vector2(lx + adv * 0.5f, 0f));
+                    lx += adv;
                 }
+
+                Image check = NewImage("Check", card, checkSprite, new Vector2(70f, 70f), new Vector2(_cardW * 0.5f - 22f, CardH * 0.5f - 22f));
+                check.gameObject.SetActive(false);
+                _cardChecks[w] = check;
             }
         }
 
@@ -1377,22 +1249,13 @@ namespace PA.TileWord
             label.color = color;
         }
 
-        private void UpdateTimerText()
-        {
-            int seconds = Mathf.CeilToInt(_timeLeft);
-            if (seconds == _shownSeconds) return;
-            _shownSeconds = seconds;
-            int m = seconds / 60;
-            int s = seconds % 60;
-            _timerText.text = (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
-            // Luna build dùng compiler cũ: ép kiểu rõ ràng, không trộn Color32 và Color trong toán tử ?:.
-            _timerText.color = seconds <= 10 ? TimerWarnColor : Brown;
-        }
-
         private void BuildTray()
         {
             _trayLayer = NewRect("Tray", _root);
-            _trayLayer.anchoredPosition = new Vector2(0f, _trayY);
+            _trayLayer.anchoredPosition = new Vector2(0f, TrayY);
+            _trayLayer.localScale = new Vector3(_trayScale, _trayScale, 1f);
+            float rowW = _traySize * TraySlot + (_traySize - 1) * TrayGap;
+            NewRounded("TrayPanel", _trayLayer, new Vector2(rowW + TrayPad * 2f, TraySlot + TrayPad * 2f), Vector2.zero, new Color(0.36f, 0.22f, 0.12f, 0.45f));
             _traySlots = new Image[_traySize];
             _trayWarnings = new Image[_traySize];
             for (int i = 0; i < _traySize; i++)
@@ -1402,26 +1265,8 @@ namespace PA.TileWord
                 warn.enabled = false;
                 _trayWarnings[i] = warn;
                 Image slot = NewImage("Slot" + i, _trayLayer, slotSprite, new Vector2(TraySlot, TraySlot), new Vector2(x, 0f));
-                slot.color = new Color32(255, 243, 214, 255);
+                slot.color = new Color(1f, 0.97f, 0.88f, 0.55f);
                 _traySlots[i] = slot;
-            }
-        }
-
-        private void BuildStarBar()
-        {
-            float width = _target * StarSpacing + 70f;
-            _starBar = NewRounded("StarBar", _root, new Vector2(width, 108f), new Vector2(0f, StarBarY), new Color(0.22f, 0.04f, 0.33f, 0.62f));
-
-            _stars = new Image[_target];
-            for (int k = 0; k < _target; k++)
-            {
-                float x = (k - (_target - 1) * 0.5f) * StarSpacing;
-                if (k > 0)
-                {
-                    Image link = NewImage("Link", _starBar, null, new Vector2(StarSpacing - 70f, 10f), new Vector2(x - StarSpacing * 0.5f, 0f));
-                    link.color = new Color(1f, 1f, 1f, 0.35f);
-                }
-                _stars[k] = NewImage("Star" + k, _starBar, starOffSprite, new Vector2(92f, 92f), new Vector2(x, 2f));
             }
         }
 
@@ -1435,12 +1280,6 @@ namespace PA.TileWord
             _hand = hand.rectTransform;
             _hand.pivot = new Vector2(0.1f, 0.92f);
             _hand.gameObject.SetActive(false);
-
-            // Ô thông báo vẽ SAU bàn tay: khi tay chỉ ô hàng dưới cùng, thân tay nằm dưới ô thông báo, chữ không bị che.
-            RectTransform pill = NewRounded("Message", _rootTop, new Vector2(760f, 86f), new Vector2(0f, _messageY), new Color(0.25f, 0.06f, 0.36f, 0.92f));
-            _messageGroup = pill.gameObject.AddComponent<CanvasGroup>();
-            _messageGroup.blocksRaycasts = false;
-            _message = NewText("Text", pill.transform, "", 44f, Color.white, new Vector2(720f, 80f), new Vector2(0f, 2f));
 
             RectTransform flashRect = NewRect("RedFlash", _canvasRect);
             Stretch(flashRect);
@@ -1457,82 +1296,17 @@ namespace PA.TileWord
             _flashEdges.raycastTarget = false;
         }
 
-        /// <summary>Thanh dưới cùng: logo + tên app + nút PLAY NOW. Luôn hiển thị, bấm vào mở store.</summary>
-        private void BuildBottomBar()
+        /// <summary>Nút Play Now xanh dưới cùng, luôn hiển thị và nhịp nhẹ; bấm mở store.</summary>
+        private void BuildPlayNow()
         {
-            _bottomBar = NewRect("BottomBar", _canvasRect);
-            _bottomBar.anchorMin = new Vector2(0f, 0f);
-            _bottomBar.anchorMax = new Vector2(1f, 0f);
-            _bottomBar.pivot = new Vector2(0.5f, 0f);
-            _bottomBar.sizeDelta = new Vector2(0f, BottomBarHeight);
-            _bottomBar.anchoredPosition = Vector2.zero;
-            Image bg = _bottomBar.gameObject.AddComponent<Image>();
-            bg.color = new Color(1f, 0.98f, 0.93f, 0.97f);
-            bg.raycastTarget = true;
-            Button barButton = _bottomBar.gameObject.AddComponent<Button>();
-            barButton.transition = Selectable.Transition.None;
-            barButton.onClick.AddListener(OpenStore);
-
-            RectTransform line = NewRect("TopLine", _bottomBar);
-            line.anchorMin = new Vector2(0f, 1f);
-            line.anchorMax = new Vector2(1f, 1f);
-            line.pivot = new Vector2(0.5f, 1f);
-            line.sizeDelta = new Vector2(0f, 8f);
-            line.anchoredPosition = Vector2.zero;
-            Image lineImg = line.gameObject.AddComponent<Image>();
-            lineImg.color = new Color32(150, 20, 200, 255);
-            lineImg.raycastTarget = false;
-
-            const float logoH = 160f;
-            float logoW = logoH * 1050f / 719f;
-            Image logo = NewImage("Logo", _bottomBar, logoSprite, new Vector2(logoW, logoH), new Vector2(24f + logoW * 0.5f, -4f));
-            AnchorLeft(logo.rectTransform);
-
-            TextMeshProUGUI name = NewText("AppName", _bottomBar, "Tile Word\nExplorer", 44f, Brown, new Vector2(300f, 150f), new Vector2(24f + logoW + 14f + 150f, -4f));
-            name.alignment = TextAlignmentOptions.Left;
-            name.lineSpacing = -12f;
-            AnchorLeft(name.rectTransform);
-
-            Vector2 buttonSize = new Vector2(330f, 330f * 237f / 537f);
-            Image button = NewImage("PlayNow", _bottomBar, buttonSprite, buttonSize, new Vector2(-24f - buttonSize.x * 0.5f, -2f));
-            button.rectTransform.anchorMin = new Vector2(1f, 0.5f);
-            button.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+            Image button = NewImage("PlayNow", _root, playNowSprite, new Vector2(PlayNowW, PlayNowH), new Vector2(0f, PlayNowY));
             button.raycastTarget = true;
             Button play = button.gameObject.AddComponent<Button>();
             play.transition = Selectable.Transition.None;
             play.onClick.AddListener(OpenStore);
-            NewOutlinedText(button.transform, "PLAY NOW", 54f, Color.white, new Color32(206, 84, 8, 255), new Vector2(320f, 120f), new Vector2(0f, 6f), 3.5f);
+            NewOutlinedText(button.transform, "Play Now", 76f, Color.white, new Color32(62, 110, 18, 255), new Vector2(PlayNowW, PlayNowH), new Vector2(0f, 6f), 4f);
+            _playNow = button.rectTransform;
             _ctaButton = button.rectTransform;
-        }
-
-        private static void AnchorLeft(RectTransform rt)
-        {
-            rt.anchorMin = new Vector2(0f, 0.5f);
-            rt.anchorMax = new Vector2(0f, 0.5f);
-        }
-
-        private void ShowMessage(string text)
-        {
-            _message.text = text;
-            StartCoroutine(MessageRoutine());
-        }
-
-        private void HideMessage()
-        {
-            StartCoroutine(PATween.Fade(_messageGroup, _messageGroup.alpha, 0f, 0.2f));
-        }
-
-        private IEnumerator MessageRoutine()
-        {
-            RectTransform rt = (RectTransform)_messageGroup.transform;
-            _messageGroup.alpha = 0f;
-            rt.localScale = new Vector3(0.8f, 0.8f, 1f);
-            yield return StartCoroutine(PATween.Run(0.25f, PATween.OutBack, delegate (float t)
-            {
-                _messageGroup.alpha = Mathf.Clamp01(t);
-                float s = Mathf.LerpUnclamped(0.8f, 1f, t);
-                rt.localScale = new Vector3(s, s, 1f);
-            }));
         }
 
         // ================================================================ layout

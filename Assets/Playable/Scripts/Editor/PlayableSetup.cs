@@ -72,7 +72,7 @@ namespace PA.TileWord.EditorTools
         // ------------------------------------------------------------ textures
         private static readonly string[] BigTextures =
         {
-            "InGameBg.png", "TitleLogo.png", "StageInfoPanelTop.png", "StageInfoPanelMid.png", "StageInfoPanelBottom.png", "PlayButton.png", "PlayButtonHard.png",
+            "InGameBg.png", "TitleLogo.png", "StageInfoPanelTop.png", "StageInfoPanelMid.png", "StageInfoPanelBottom.png", "PlayButton.png", "PlayButtonHard.png", "PlayButtonGreen.png",
             "ResultNicePopupPanel.png", "ResultLosePopupPanel.png",
         };
 
@@ -193,16 +193,11 @@ namespace PA.TileWord.EditorTools
             game.backgroundSprite = LoadSprite("InGameBg");
             game.tileSprite = LoadSprite("LetterTile");
             game.slotSprite = LoadSprite("LetterTray");
-            game.headerTopSprite = LoadSprite("StageInfoPanelTop");
-            game.headerMidSprite = LoadSprite("StageInfoPanelMid");
-            game.headerBottomSprite = LoadSprite("StageInfoPanelBottom");
             game.logoSprite = LoadSprite("TitleLogo");
             game.buttonSprite = LoadSprite("PlayButton");
             game.hardButtonSprite = LoadSprite("PlayButtonHard");
             game.handSprite = LoadSprite("Tutorial_Focus_Icon_Hand");
             game.sparkleSprite = LoadSprite("UnlockSparkle");
-            game.starOnSprite = LoadSprite("symc_star");
-            game.starOffSprite = LoadSprite("sym_star");
             game.crossSprite = LoadSprite("cross");
             game.pillCapSprite = LoadSprite("TrayWarningBarCap");
             game.flashEdgesSprite = LoadSprite("TrayWarningEdges");
@@ -210,6 +205,8 @@ namespace PA.TileWord.EditorTools
             game.winPanelSprite = LoadSprite("ResultNicePopupPanel");
             game.losePanelSprite = LoadSprite("ResultLosePopupPanel");
             game.loseIconSprite = LoadSprite("lose-icon-only");
+            game.checkSprite = LoadSprite("CheckBadge");
+            game.playNowSprite = LoadSprite("PlayButtonGreen");
             game.animalSprites = new Sprite[]
             {
                 LoadSprite("AnimalCow"), LoadSprite("AnimalPig"), LoadSprite("AnimalHorse"), LoadSprite("AnimalRabbit"), LoadSprite("AnimalCat"),

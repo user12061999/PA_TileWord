@@ -15,8 +15,8 @@ namespace PA.TileWord
         public static readonly Color NormalColor = Color.white;
         public static readonly Color WrongColor = new Color(1f, 0.55f, 0.5f, 1f);
         public static readonly Color LetterColor = new Color32(107, 58, 30, 255);
-        public static readonly Color CoveredColor = new Color(0.5f, 0.5f, 0.54f, 1f);
-        public static readonly Color CoveredLetterColor = new Color(0.27f, 0.17f, 0.12f, 1f);
+        public static readonly Color CoveredColor = new Color(0.4f, 0.4f, 0.43f, 1f);
+        public static readonly Color CoveredLetterColor = new Color(0.2f, 0.14f, 0.1f, 1f);
 
         public char Letter;
         public int Row;
