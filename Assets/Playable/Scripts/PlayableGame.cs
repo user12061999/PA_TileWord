@@ -13,8 +13,9 @@ namespace PA.TileWord
     /// - Bảng chữ 3x4: chữ dùng nhiều lần có số lần còn lại ở góc dưới phải.
     /// - Chạm chữ theo thứ tự của từ: chữ bay (vệt sáng) lên ô kế tiếp của tầng. Đủ từ -> tầng chuyển đỏ, sao xanh chạy viền màn hình.
     /// - Chọn sai: dấu X đỏ, chữ rơi vào khay 7 ô (chạm lại để dùng). Khay đầy -> màn kết.
-    /// - Hoàn thành liên tiếp trong 3 giây -> "N Combo". Đứng yên 3 giây -> bàn tay chỉ chữ tiếp theo.
-    /// - Xong 6 tầng: pháo hoa, tối màn hình, end card (logo + tên game + Play Now, chạm đâu cũng mở store).
+    /// - Ghép từ theo thứ tự bất kỳ (nhiều từ dở cùng lúc). Chữ trong khay tự bay lên khi là chữ kế tiếp của từ đang ghép.
+    /// - Hoàn thành liên tiếp trong 3 giây -> "N Combo". Bàn tay gợi ý chỉ có ở từ đầu tiên (tutorial).
+    /// - Xong 6 tầng: pháo hoa, tối màn hình, end card (logo + Play Now, chạm đâu cũng mở store).
     /// Toàn bộ UI dựng bằng code (uGUI + TextMeshPro), chỉ dùng API Unity mà Luna Playworks hỗ trợ.
     /// </summary>
     public class PlayableGame : MonoBehaviour
@@ -65,10 +66,6 @@ namespace PA.TileWord
         [LunaPlaygroundField("Board letter uses (12 digits)", 3, "Words")]
         [Tooltip("Số lần dùng của từng ô (1–9), cùng thứ tự với Board letters.")]
         public string boardUses = "333322222211";
-
-        [LunaPlaygroundField("Idle hint delay (s)", 0, "Gameplay")]
-        [Range(1f, 10f)]
-        public float idleHintDelay = 3f;
 
         [LunaPlaygroundField("Combo window (s)", 1, "Gameplay")]
         [Range(1f, 10f)]
@@ -152,8 +149,9 @@ namespace PA.TileWord
         private TextMeshProUGUI[][] _tierLabels;
         private float[] _tierY;
 
-        private string _typed = "";
-        private int _active = -1;
+        private int[] _progress;
+        private int _lastActive = -1;
+        private bool _autoTrayQueued;
         private int _doneCount;
         private int _clearedVisual;
         private int _combo;
@@ -193,7 +191,6 @@ namespace PA.TileWord
         private Phase _phase = Phase.Intro;
         private bool _lost;
         private int _flying;
-        private float _idleTime;
         private RectTransform _handTarget;
         private Coroutine _handLoop;
         private int _flashVersion;
@@ -225,16 +222,6 @@ namespace PA.TileWord
         private void Update()
         {
             UpdateLayout();
-
-            if (_phase == Phase.Free && _handTarget == null)
-            {
-                _idleTime += Time.deltaTime;
-                if (_idleTime >= idleHintDelay)
-                {
-                    LetterTile next = NextHintTile();
-                    if (next != null) ShowHand(next.Rect);
-                }
-            }
 
             float now = Time.time;
             if (_trayWarnings != null)
@@ -292,6 +279,7 @@ namespace PA.TileWord
             int n = _words.Length;
             _done = new bool[n];
             _landed = new int[n];
+            _progress = new int[n];
             _comboOf = new int[n];
             _slotChar = new char[n][];
             _slotFlyer = new Flyer[n][];
@@ -391,37 +379,82 @@ namespace PA.TileWord
             return true;
         }
 
-        /// <summary>
-        /// Đặt chữ vào tầng: chữ phải nối tiếp tiền tố đang gõ của một từ chưa xong.
-        /// Giữ tầng đang ghép nếu còn khớp; nếu không thì chuyển sang tầng khớp đầu tiên (chữ đã đặt bay theo).
-        /// </summary>
-        private bool TryPlace(char ch, out int word, out int index)
+        /// <summary>Từ w chưa xong và chữ kế tiếp của nó là ch.</summary>
+        private bool Continues(int w, char ch)
         {
-            string typed = _typed + ch;
+            return w >= 0 && !_done[w] && _progress[w] < _words[w].Length && _words[w][_progress[w]] == ch;
+        }
+
+        /// <summary>Có từ đang ghép dở (đã có ít nhất 1 chữ) cần chữ ch tiếp theo.</summary>
+        private bool InProgressWants(char ch)
+        {
+            for (int w = 0; w < _words.Length; w++)
+            {
+                if (_progress[w] > 0 && Continues(w, ch)) return true;
+            }
+            return false;
+        }
+
+        private string Prefix(int w)
+        {
+            string s = "";
+            for (int i = 0; i < _progress[w]; i++) s += _slotChar[w][i];
+            return s;
+        }
+
+        /// <summary>
+        /// Đặt chữ vào tầng, không cần theo thứ tự trên xuống; nhiều từ có thể ghép dở cùng lúc.
+        /// Ưu tiên: nối tiếp từ vừa ghép -> nối tiếp từ ghép dở khác -> chuyển tiền tố sang từ khác cùng tiền tố
+        /// (vd. M đang ở MELON, chạm A -> M bay sang MANGO) -> bắt đầu từ mới (tầng trên trước).
+        /// <paramref name="allowNew"/> = false: chỉ nối tiếp từ ghép dở (dùng cho ô khay tự bay lên).
+        /// </summary>
+        private bool TryPlace(char ch, bool allowNew, out int word, out int index)
+        {
             word = -1;
             index = -1;
-            if (_active >= 0 && StartsWith(_words[_active], typed)) word = _active;
-            else
+            if (Continues(_lastActive, ch) && _progress[_lastActive] > 0) word = _lastActive;
+            for (int w = 0; w < _words.Length && word < 0; w++)
             {
+                if (_progress[w] > 0 && Continues(w, ch)) word = w;
+            }
+            if (word < 0 && allowNew)
+            {
+                for (int pass = 0; pass < 2 && word < 0; pass++)
+                {
+                    for (int a = 0; a < _words.Length && word < 0; a++)
+                    {
+                        // Lượt 0: từ vừa ghép; lượt 1: các từ ghép dở khác.
+                        if ((pass == 0) != (a == _lastActive)) continue;
+                        if (_done[a] || _progress[a] == 0) continue;
+                        string p = Prefix(a) + ch;
+                        for (int b = 0; b < _words.Length && word < 0; b++)
+                        {
+                            if (b == a || _done[b] || _progress[b] > 0 || !StartsWith(_words[b], p)) continue;
+                            int k = _progress[a];
+                            MoveProgress(a, b, k);
+                            _progress[b] = k;
+                            _progress[a] = 0;
+                            word = b;
+                        }
+                    }
+                }
                 for (int w = 0; w < _words.Length && word < 0; w++)
                 {
-                    if (!_done[w] && StartsWith(_words[w], typed)) word = w;
+                    if (_progress[w] == 0 && Continues(w, ch)) word = w;
                 }
             }
             if (word < 0) return false;
 
-            if (_active >= 0 && word != _active) MoveProgress(_active, word, _typed.Length);
-            _active = word;
-            index = _typed.Length;
-            _typed = typed;
+            index = _progress[word];
+            _progress[word]++;
             _slotChar[word][index] = ch;
+            _lastActive = word;
 
-            if (_typed.Length >= _words[word].Length)
+            if (_progress[word] >= _words[word].Length)
             {
                 _done[word] = true;
                 _doneCount++;
-                _active = -1;
-                _typed = "";
+                _lastActive = -1;
                 float now = Time.time;
                 _combo = now - _lastClearTime <= comboWindow ? _combo + 1 : 1;
                 _lastClearTime = now;
@@ -470,23 +503,11 @@ namespace PA.TileWord
             }
         }
 
-        /// <summary>Chữ cần chạm tiếp theo: chữ kế tiếp của tầng đang ghép, không thì chữ đầu của tầng chưa xong đầu tiên.</summary>
-        private char NextLetter()
-        {
-            if (_active >= 0) return _words[_active][_typed.Length];
-            for (int w = 0; w < _words.Length; w++)
-            {
-                if (!_done[w]) return _words[w][0];
-            }
-            return '\0';
-        }
-
-        /// <summary>Ô gợi ý: ô bảng còn lượt có chữ cần, không có thì ô trong khay.</summary>
+        /// <summary>Ô gợi ý (chỉ dùng trong tutorial, từ đầu tiên): ô bảng còn lượt có chữ kế tiếp, không có thì ô trong khay.</summary>
         private LetterTile NextHintTile()
         {
-            if (_phase == Phase.End) return null;
-            char need = NextLetter();
-            if (need == '\0') return null;
+            if (_phase != Phase.Tutorial || _done[0]) return null;
+            char need = _words[0][_progress[0]];
             for (int k = 0; k < _boardTiles.Count; k++)
             {
                 LetterTile t = _boardTiles[k];
@@ -586,9 +607,14 @@ namespace PA.TileWord
                 }
             }
 
-            _idleTime = 0f;
             HideHand();
+            PlaceTile(tile, true);
+            RefreshTutorialHand();
+        }
 
+        /// <summary>Lấy chữ từ ô (bảng hoặc khay): đúng thì bay lên tầng, sai thì rơi vào khay.</summary>
+        private void PlaceTile(LetterTile tile, bool allowNew)
+        {
             Vector2 from = ToFx(tile.Rect);
             Vector2 size = tile.Rect.sizeDelta * FxScale(tile.Rect);
             Vector2 crossPos = from;
@@ -597,7 +623,7 @@ namespace PA.TileWord
 
             int w;
             int i;
-            if (TryPlace(letter, out w, out i))
+            if (TryPlace(letter, allowNew, out w, out i))
             {
                 Play(sfxTap, 1f, 1f + 0.07f * i);
                 Flyer f = CreateFlyer(letter, from, size);
@@ -607,13 +633,35 @@ namespace PA.TileWord
                 _slotFlyer[w][i] = f;
                 _flying++;
                 StartCoroutine(FlyRoutine(f, 0.55f));
+                QueueAutoTray();
             }
             else
             {
                 OnWrong(letter, from, size, crossPos);
             }
+        }
 
-            RefreshTutorialHand();
+        /// <summary>Hẹn kiểm tra khay: ô khay nào là chữ kế tiếp của một từ đang ghép dở thì tự bay lên tầng.</summary>
+        private void QueueAutoTray()
+        {
+            if (_autoTrayQueued) return;
+            _autoTrayQueued = true;
+            StartCoroutine(AutoTrayRoutine());
+        }
+
+        private IEnumerator AutoTrayRoutine()
+        {
+            yield return new WaitForSeconds(0.25f);
+            _autoTrayQueued = false;
+            if (_phase != Phase.Tutorial && _phase != Phase.Free) yield break;
+            for (int k = 0; k < _trayTiles.Count; k++)
+            {
+                LetterTile t = _trayTiles[k];
+                if (t.Used || !InProgressWants(t.Letter)) continue;
+                // PlaceTile thành công sẽ hẹn lượt kiểm tra tiếp (chuỗi nhiều chữ khay liên tiếp).
+                PlaceTile(t, false);
+                yield break;
+            }
         }
 
         /// <summary>Trừ một lượt của ô bảng (hết lượt thì ô biến mất), hoặc lấy ô ra khỏi khay.</summary>
@@ -761,6 +809,7 @@ namespace PA.TileWord
                     tile.Used = _phase == Phase.End;
                     Play(sfxWoodLand, 0.8f, 1f);
                     StartCoroutine(PATween.Punch(tile.Rect, 0.2f, 0.2f));
+                    QueueAutoTray();
                 }
                 yield break;
             }
@@ -1110,9 +1159,6 @@ namespace PA.TileWord
             const float logoW = 820f;
             float logoH = logoW * 719f / 1050f;
             Image logo = NewImage("Logo", content, logoSprite, new Vector2(logoW, logoH), new Vector2(0f, 300f));
-            RectTransform nameRect = NewRect("Name", content);
-            nameRect.anchoredPosition = new Vector2(0f, -100f);
-            NewOutlinedText(nameRect, "Tile Word Explorer", 88f, Color.white, Purple, new Vector2(1000f, 130f), Vector2.zero, 5f);
 
             Vector2 buttonSize = new Vector2(520f, 520f * 237f / 537f);
             Image button = NewImage("PlayNow", content, buttonSprite, buttonSize, new Vector2(0f, -360f));
@@ -1123,12 +1169,10 @@ namespace PA.TileWord
             btn.onClick.AddListener(OpenStore);
 
             logo.rectTransform.localScale = Vector3.zero;
-            nameRect.localScale = Vector3.zero;
             button.rectTransform.localScale = Vector3.zero;
             Play(sfxButton, 0.6f, 1.1f);
             _edgeLayer.SetAsLastSibling();
             yield return StartCoroutine(PATween.Scale(logo.rectTransform, Vector3.zero, Vector3.one, 0.45f, PATween.OutBack));
-            yield return StartCoroutine(PATween.Scale(nameRect, Vector3.zero, Vector3.one, 0.3f, PATween.OutBack));
             yield return StartCoroutine(PATween.Scale(button.rectTransform, Vector3.zero, Vector3.one, 0.3f, PATween.OutBack));
 
             Vector2 size = _canvasRect.rect.size;

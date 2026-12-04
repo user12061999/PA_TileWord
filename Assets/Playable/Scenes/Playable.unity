@@ -273,7 +273,6 @@ MonoBehaviour:
   - GRAPE
   boardLetters: EAGMILNOPRFE
   boardUses: 333322222211
-  idleHintDelay: 3
   comboWindow: 3
   traySlots: 7
 --- !u!4 &1980519056

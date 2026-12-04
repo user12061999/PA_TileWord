@@ -64,11 +64,12 @@ namespace PA.TileWord
             });
         }
 
-        /// <summary>Phồng lên rồi trở lại scale gốc.</summary>
+        /// <summary>Phồng lên rồi trở lại scale 1 (chỉ dùng cho object có scale nghỉ = 1).</summary>
         public static IEnumerator Punch(Transform target, float amount, float duration)
         {
             // Vòng lặp phẳng: không yield IEnumerator lồng nhau (Luna xử lý sai khi lồng >= 3 tầng).
-            Vector3 baseScale = target.localScale;
+            // Scale gốc cố định = 1: nếu lấy scale hiện tại, punch chồng lên punch đang chạy sẽ bị kẹt ở cỡ đang phồng.
+            Vector3 baseScale = Vector3.one;
             float time = 0f;
             while (time < duration && target != null)
             {
